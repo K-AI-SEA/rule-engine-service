@@ -21,13 +21,12 @@ No toolchain is needed, only Docker.
 SEED=7 ROUNDS=600 ./parity/run.sh
 ```
 
-A behaviour change goes into both implementations. `src/openapi.json` is the .NET service's document, captured from a
-run without AOT (`dotnet run -p:PublishAot=false`) with `servers` replaced by `"__SERVERS__"`; capture it again when
-the API changes. `parity/load.py <url>` measures throughput.
+A behaviour change goes into both implementations. `src/openapi.json` is the .NET service's
+document with `servers` replaced by `"__SERVERS__"`; the parity run fails when they differ, so capture it again when the
+API changes. `parity/load.py <url>` measures throughput.
 
 ## Differences from the .NET service
 
-- `GET /openapi/v1.json` answers; in the published .NET image it returns 500.
 - The explain endpoint quotes event values as sent, and words a few errors about malformed rules differently.
 - A date compared with `ago()` must be ISO 8601, `yyyy/MM/dd` or `MM/dd/yyyy`; .NET accepts more forms.
 - `appsettings.json` must be plain JSON, without comments. Settings are not read from the command line.

@@ -6,6 +6,7 @@ actually changed.
 
 ## Unreleased
 
+- **Fixed:** `GET /openapi/v1.json` returned `500` in the published image.
 - **Rust port**, published as `bklooste/rule-engine-service-rs`: same HTTP API, configuration and Redis storage as the
   .NET image. See [src-rs/README.md](src-rs/README.md).
 - **Breaking change (3.0):** `POST v2/templates/evaluate` takes `"templates": [{ "id": …, "isOptional": … }]` in place of

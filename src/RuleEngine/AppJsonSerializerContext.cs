@@ -26,6 +26,9 @@ namespace Templates;
 [JsonSerializable(typeof(DynamicTemplate[]))]
 [JsonSerializable(typeof(Microsoft.AspNetCore.Mvc.NotFoundResult))]
 [JsonSerializable(typeof(bool?))]
+// The OpenAPI document needs a type info for every parameter type; AOT has no reflection to fall back on.
+[JsonSerializable(typeof(int?))]
+[JsonSerializable(typeof(long?))]
 // P-14: the v2 surface's request/response shapes.
 [JsonSerializable(typeof(string[]))]
 [JsonSerializable(typeof(EvaluateRequest))]
