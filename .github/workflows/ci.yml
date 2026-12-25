@@ -11,6 +11,7 @@ permissions:
 
 env:
   IMAGE: docker.io/bklooste/rule-engine-service
+  RUST_IMAGE: docker.io/bklooste/rule-engine-service-rs
 
 jobs:
   test:
@@ -63,6 +64,24 @@ jobs:
           docker rm -f "$SMOKE" "$SMOKE-redis" 2>/dev/null || true
           docker network rm "$SMOKE" 2>/dev/null || true
           docker rmi "$SMOKE:ci" 2>/dev/null || true
+
+  # The Rust port: lint, tests, and the same calls through it and the .NET image built from this commit.
+  rust:
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'ci-org' }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Format, lint and unit tests
+        run: src-rs/build.sh sh -c 'cargo fmt --check && cargo clippy --release --locked --all-targets -- -D warnings && cargo test --release --locked'
+      - name: Compare with the .NET service
+        run: src-rs/parity/run.sh
+      # Both published architectures, so a cross-compile failure shows before merge.
+      - name: Build the Rust image
+        run: |
+          docker build -t "rule-engine-service-rs:$GITHUB_RUN_ID" src-rs
+          docker build --platform linux/arm64 -t "rule-engine-service-rs:$GITHUB_RUN_ID-arm64" src-rs
+      - name: Cleanup
+        if: always()
+        run: docker rmi "rule-engine-service-rs:$GITHUB_RUN_ID" "rule-engine-service-rs:$GITHUB_RUN_ID-arm64" 2>/dev/null || true
 
   publish:
     needs: test
@@ -162,3 +181,72 @@ jobs:
           else
             gh release create "$tag" sbom.spdx.json --title "$tag" --generate-notes
           fi
+
+  # The Rust port as its own image, numbered like the .NET image it was compared against.
+  publish-rust:
+    needs: [test, rust]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ci-org
+    environment: production
+    permissions:
+      contents: read
+      id-token: write        # provenance attestation
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Compute version (Nerdbank.GitVersioning)
+        id: nbgv
+        uses: dotnet/nbgv@v0.5
+
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: docker.io
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Image tags
+        id: meta
+        run: |
+          v="${{ steps.nbgv.outputs.SimpleVersion }}"
+          {
+            echo "tags<<EOF"
+            echo "$RUST_IMAGE:$v"
+            echo "$RUST_IMAGE:${v%.*}"
+            echo "$RUST_IMAGE:latest"
+            echo "$RUST_IMAGE:sha-${GITHUB_SHA::7}"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build and push (multi-arch)
+        id: push
+        uses: docker/build-push-action@v6
+        with:
+          context: src-rs
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          build-args: |
+            VERSION=${{ steps.nbgv.outputs.SimpleVersion }}
+            REVISION=${{ github.sha }}
+          sbom: true
+          provenance: mode=max
+
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ${{ env.RUST_IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: false
+
+      - name: Verify anonymous pull
+        run: |
+          docker logout docker.io
+          docker pull "$RUST_IMAGE:${{ steps.nbgv.outputs.SimpleVersion }}"

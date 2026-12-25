@@ -1,0 +1,29 @@
+[package]
+name = "rule-engine"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
+rust_decimal = "1"
+bytes = "1"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["tokio", "server-auto", "server-graceful", "http1"] }
+opentelemetry = { version = "0.33", features = ["metrics", "trace"] }
+opentelemetry-otlp = { version = "0.33", default-features = false, features = ["grpc-tonic", "metrics", "trace"] }
+opentelemetry_sdk = { version = "0.33", features = ["metrics", "trace"] }
+redis = { version = "1", features = ["tokio-comp", "connection-manager", "script", "tokio-rustls-comp"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std"] }
+sha2 = "0.10"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "signal"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+
+[lints.cargo]
+unused_dependencies = "deny"

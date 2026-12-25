@@ -19,6 +19,9 @@ You store **templates** — named sets of rules, each a condition (`dataToMatch`
 contributes its fragment, and the fragments are merged into one result per event. A template id is an
 opaque string you choose (a tenant, a product, a brand…); nothing in the engine is domain-specific.
 
+**Two implementations.** `bklooste/rule-engine-service` is .NET; `bklooste/rule-engine-service-rs` is a Rust port
+with the same HTTP API, configuration and Redis storage. See [src-rs](src-rs/README.md).
+
 ## Quick start
 
 ```bash
