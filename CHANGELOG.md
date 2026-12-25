@@ -6,6 +6,9 @@ actually changed.
 
 ## Unreleased
 
+- **Breaking change (3.0):** `POST v2/templates/evaluate` takes `"templates": [{ "id": …, "isOptional": … }]` in place of
+  `"templateIds": […]`; a request still sending `templateIds` gets `400`. `isOptional` defaults to `false`. A missing
+  optional template is left out of `versions` and `results` instead of failing the call with `404`.
 - **Behaviour change (key prefix):** the Redis key is now `{ENVIRONMENT}:{KeyPrefix}:{tenant-key}`, with the
   environment **always** first and `KeyPrefix` the logical segment(s) after it (default `templates`). Previously an
   empty `Templates__KeyPrefix` meant `{ENVIRONMENT}:plat-templates:` and a set value replaced the whole prefix,

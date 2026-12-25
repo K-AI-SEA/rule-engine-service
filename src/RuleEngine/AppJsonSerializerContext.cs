@@ -29,6 +29,7 @@ namespace Templates;
 // P-14: the v2 surface's request/response shapes.
 [JsonSerializable(typeof(string[]))]
 [JsonSerializable(typeof(EvaluateRequest))]
+[JsonSerializable(typeof(EvaluateTemplate))]
 [JsonSerializable(typeof(MultiEvaluateResponse))]
 [JsonSerializable(typeof(Dictionary<string, JsonObject>))]
 [JsonSerializable(typeof(Dictionary<string, JsonObject>[]))]

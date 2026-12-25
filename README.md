@@ -60,7 +60,7 @@ Invalid configuration fails at startup with a clear message in the container log
 | `Templates__TenantKeyFormat` | string | `{tenant}-templates` | Redis key for one template id; must contain `{tenant}`. The default keeps the key shape of the `plat-templates` service this was extracted from. |
 | `Templates__ChangedByHeader` | string | `userid` | Request header whose value is recorded as `changedBy` on writes. See [Identity](#identity-and-security). |
 | `TemplateApi__MaxEventsPerRequest` | int | `100` | Max events in one evaluate call. |
-| `TemplateApi__MaxTemplateIdsPerRequest` | int | `10` | Max template ids in one multi-template evaluate call. |
+| `TemplateApi__MaxTemplateIdsPerRequest` | int | `10` | Max templates in one multi-template evaluate call. |
 | `TemplateHistory__RetentionDays` | int | `90` | Days a per-version snapshot is kept before it is pruned on the next write. `0` = keep every version. The version that was in force when the window opened is always kept. See [History retention](#history-retention). |
 | `TemplateHistory__MinVersions` | int | `0` | The newest this-many versions of a document are always kept, whatever their age. |
 | `TemplateHistory__ExpiredRuleRetentionDays` | int | `0` | Days a rule stays stored after its `expiresAt` before a write drops it. `0` = dropped by the first write after it ends. |
@@ -105,7 +105,7 @@ All routes are under `/v2`. The full OpenAPI document is served at `/openapi/v1.
 | GET | `/v2/templates/{id}/groups/{group}/versions/{n}` | `{"rules":[…]}`: the group as it stood at version `n`. |
 | POST | `/v2/templates/{id}/groups/{group}/rollback/{n}` | Restore the group as it stood at version `n`, as a new version, leaving every other rule as it is now. Returns `{"version":m,"rules":[…]}`. |
 | POST | `/v2/templates/{id}/evaluate` | Body: one event or an array of events. Returns the merged fragment(s). `X-Template-Version` header. |
-| POST | `/v2/templates/evaluate` | Body `{"templateIds":[…],"events":[…]}` — several templates over the same events. Returns `{"versions":{id:n},"results":[{id:fragment}…]}`. |
+| POST | `/v2/templates/evaluate` | Body `{"templates":[{"id":…,"isOptional":false}],"events":[…]}` — several templates over the same events. Returns `{"versions":{id:n},"results":[{id:fragment}…]}`. A missing template is a `404`, unless `isOptional` is `true`: then it is left out of `versions` and `results`. |
 | POST | `/v2/templates/{id}/explain` | Like evaluate for exactly one event, but reports which rules matched and why the others did not. |
 
 ### Concurrency: ETag / If-Match
