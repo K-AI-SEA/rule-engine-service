@@ -6,6 +6,8 @@ actually changed.
 
 ## Unreleased
 
+- **Rust port**, published as `bklooste/rule-engine-service-rs`: same HTTP API, configuration and Redis storage as the
+  .NET image. See [src-rs/README.md](src-rs/README.md).
 - **Breaking change (3.0):** `POST v2/templates/evaluate` takes `"templates": [{ "id": …, "isOptional": … }]` in place of
   `"templateIds": […]`; a request still sending `templateIds` gets `400`. `isOptional` defaults to `false`. A missing
   optional template is left out of `versions` and `results` instead of failing the call with `404`.
