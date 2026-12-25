@@ -19,8 +19,20 @@ You store **templates** — named sets of rules, each a condition (`dataToMatch`
 contributes its fragment, and the fragments are merged into one result per event. A template id is an
 opaque string you choose (a tenant, a product, a brand…); nothing in the engine is domain-specific.
 
-**Two implementations.** `bklooste/rule-engine-service` is .NET; `bklooste/rule-engine-service-rs` is a Rust port
-with the same HTTP API, configuration and Redis storage. See [src-rs](src-rs/README.md).
+## Two implementations
+
+| Image | Source | |
+|---|---|---|
+| `bklooste/rule-engine-service` | .NET (NativeAOT), `src/` | The reference |
+| `bklooste/rule-engine-service-rs` | Rust, [`src-rs/`](src-rs/README.md) | Same HTTP API, settings, Redis keys and stored bytes |
+
+Either image can serve the same Redis, together or one after the other, so switching is an image name change. Neither
+deserialises events into models: both match rules directly on the request's JSON. CI compares them call by call and
+key by key before anything is published. Everything below applies to both unless it says otherwise; the few
+differences are [listed here](src-rs/README.md#differences-from-the-net-service).
+
+With both limited to 4 CPUs on one machine, the Rust image handled 2-5x the requests per second on deep events, in
+25 MiB of memory against 158 MiB ([method and numbers](src-rs/README.md#measured)).
 
 ## Quick start
 
@@ -44,7 +56,7 @@ Just the image (needs a reachable Redis):
 
 ```bash
 docker run --rm -p 8080:8080 -e ConnectionStrings__Redis=host.docker.internal:6379 \
-  bklooste/rule-engine-service:latest
+  bklooste/rule-engine-service:latest      # or bklooste/rule-engine-service-rs:latest
 ```
 
 Images are public on GHCR — no pull secret. Multi-arch (`linux/amd64`, `linux/arm64`).
@@ -253,6 +265,11 @@ visible on every pod within `TemplateVersionCache__Duration`.
 dotnet build RuleEngine.slnx
 dotnet test RuleEngine.slnx
 docker build -t rule-engine-service .
+
+# the Rust port: needs only Docker
+src-rs/build.sh cargo test
+src-rs/parity/run.sh      # compares both images; a behaviour change goes into both
+docker build -t rule-engine-service-rs src-rs
 ```
 
 Versions come from [Nerdbank.GitVersioning](https://github.com/dotnet/Nerdbank.GitVersioning)

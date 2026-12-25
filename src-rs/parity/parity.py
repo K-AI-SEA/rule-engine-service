@@ -1,6 +1,6 @@
 """Sends the same calls to the .NET service and the Rust port and requires equal answers and equal Redis data.
 
-    python3 parity.py <dotnet url> <rust url> <redis url> <dotnet env> <rust env> [openapi url of a non-AOT .NET run]
+    python3 parity.py <dotnet url> <rust url> <redis url> <dotnet env> <rust env>
 """
 import json
 import os
@@ -12,7 +12,6 @@ import urllib.error
 import urllib.request
 
 REF, RUST, REDIS, REF_ENV, RUST_ENV = sys.argv[1:6]
-OPENAPI = sys.argv[6] if len(sys.argv) > 6 else None
 HEADERS = ("content-type", "etag", "x-template-version", "allow", "cache-control")
 STAMP = re.compile(rb"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z")
 failures = []
@@ -287,15 +286,14 @@ def openapi():
         body.pop("servers")
         return body
 
-    if without_servers(OPENAPI) != without_servers(RUST):
+    if without_servers(REF) != without_servers(RUST):
         failures.append("openapi/v1.json differs from the .NET document: capture src/openapi.json again")
 
 
 api()
 fuzz(int(os.environ.get("ROUNDS", "150")), int(os.environ.get("SEED", "1")))
 keys = stored()
-if OPENAPI:
-    openapi()
+openapi()
 print("\n".join(failures[:25]))
 print(f"{calls} calls, {keys} Redis keys, {len(failures)} differences")
 sys.exit(1 if failures else 0)
