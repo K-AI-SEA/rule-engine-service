@@ -9,7 +9,10 @@ namespace Templates.Api;
 
 // D-12/A15: one call evaluates several templates over the same events, replacing offer-products' two
 // HTTP hops. Versions come back in the body rather than a header because there is one per template id.
-public record EvaluateRequest(string[] templateIds, JsonElement[] events);
+public record EvaluateRequest(EvaluateTemplate[] templates, JsonElement[] events);
+
+// A missing required template 404s the whole call; a missing optional one is left out of versions and results.
+public record EvaluateTemplate(string id, bool isOptional = false);
 
 public record MultiEvaluateResponse(Dictionary<string, long> versions, Dictionary<string, JsonObject>[] results);
 
@@ -37,22 +40,30 @@ public static class APIv2
             [FromBody] EvaluateRequest request,
             CancellationToken ct) =>
         {
-            if (request?.templateIds == null || request.templateIds.Length == 0)
-                return Problem("templateIds", "at least one template id is required");
-            if (request.templateIds.Length > logic.Options.MaxTemplateIdsPerRequest)
-                return Problem("templateIds", $"at most {logic.Options.MaxTemplateIdsPerRequest} template ids per request");
+            if (request?.templates == null || request.templates.Length == 0)
+                return Problem("templates", "at least one template is required");
+            if (request.templates.Length > logic.Options.MaxTemplateIdsPerRequest)
+                return Problem("templates", $"at most {logic.Options.MaxTemplateIdsPerRequest} templates per request");
+            if (request.templates.Any(template => string.IsNullOrWhiteSpace(template?.id)))
+                return Problem("templates", "every template needs an id");
             if (request.events == null || request.events.Length == 0)
                 return Problem("events", "at least one event is required");
             if (request.events.Length > logic.Options.MaxEventsPerRequest)
                 return Problem("events", $"at most {logic.Options.MaxEventsPerRequest} events per request");
 
-            var versions = new Dictionary<string, long>(request.templateIds.Length, StringComparer.Ordinal);
-            var compiled = new List<(string Id, Compiled.CompiledV2Template Template)>(request.templateIds.Length);
-            foreach (var templateId in request.templateIds.Distinct(StringComparer.Ordinal))
+            var versions = new Dictionary<string, long>(request.templates.Length, StringComparer.Ordinal);
+            var compiled = new List<(string Id, Compiled.CompiledV2Template Template)>(request.templates.Length);
+            // An id named twice is evaluated once, and is required if either mention is.
+            foreach (var named in request.templates.GroupBy(template => template.id, StringComparer.Ordinal))
             {
+                var templateId = named.Key;
                 var loaded = await logic.LoadAsync(templateId, ct);
                 if (loaded == null)
+                {
+                    if (named.All(template => template.isOptional))
+                        continue;
                     return NoSuchTemplate(templateId);
+                }
 
                 versions[templateId] = loaded.Value.Version;
                 compiled.Add((templateId, loaded.Value.Compiled));

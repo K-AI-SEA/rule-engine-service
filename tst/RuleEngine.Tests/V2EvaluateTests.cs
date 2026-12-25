@@ -198,7 +198,7 @@ public class V2EvaluateTests(Fixture fixture)
                 { "aggregationField": "code", "templates": [{ "name": "o1", "dataToMatch": { "eventId": "{{eventId}}" }, "matchFragment": { "override": "yes" } }] }
                 """))
             .When(Http.Post("v2/templates/evaluate", """
-                { "templateIds": ["{{guid}}", "{{guid}}-override"], "events": [{ "eventId": "{{eventId}}" }] }
+                { "templates": [{ "id": "{{guid}}" }, { "id": "{{guid}}-override", "isOptional": true }], "events": [{ "eventId": "{{eventId}}" }] }
                 """))
             .ThenBody<MultiEvaluateResponse>(response =>
             {
@@ -217,9 +217,44 @@ public class V2EvaluateTests(Fixture fixture)
         fixture.Scenario()
             .WithV2Template(Rule("r1", new { eventId = "{{eventId}}" }, new { brand = "yes" }))
             .When(Http.Post("v2/templates/evaluate", """
-                { "templateIds": ["{{guid}}", "{{guid}}-missing"], "events": [{ "eventId": "{{eventId}}" }] }
+                { "templates": [{ "id": "{{guid}}" }, { "id": "{{guid}}-missing" }], "events": [{ "eventId": "{{eventId}}" }] }
                 """))
             .ThenStatus(HttpStatusCode.NotFound)
+            .RunAsync();
+
+    [Fact]
+    public Task multi_template_evaluate_leaves_out_a_missing_optional_template() =>
+        fixture.Scenario()
+            .WithV2Template(Rule("r1", new { eventId = "{{eventId}}" }, new { brand = "yes" }))
+            .When(Http.Post("v2/templates/evaluate", """
+                { "templates": [{ "id": "{{guid}}" }, { "id": "{{guid}}-missing", "isOptional": true }], "events": [{ "eventId": "{{eventId}}" }] }
+                """))
+            .ThenBody<MultiEvaluateResponse>(response =>
+            {
+                response.versions.Should().HaveCount(1);
+                response.results.Should().ContainSingle();
+                response.results[0].Should().ContainSingle().Which.Value.ToJsonString().Should().Be("""{"brand":"yes"}""");
+            })
+            .RunAsync();
+
+    [Fact]
+    public Task multi_template_evaluate_requires_a_template_named_both_ways() =>
+        fixture.Scenario()
+            .With("eventId", Guid.NewGuid().ToString())
+            .When(Http.Post("v2/templates/evaluate", """
+                { "templates": [{ "id": "missing-{{eventId}}", "isOptional": true }, { "id": "missing-{{eventId}}" }], "events": [{ "eventId": "{{eventId}}" }] }
+                """))
+            .ThenStatus(HttpStatusCode.NotFound)
+            .RunAsync();
+
+    [Fact]
+    public Task multi_template_evaluate_refuses_the_old_template_ids_field() =>
+        fixture.Scenario()
+            .With("eventId", Guid.NewGuid().ToString())
+            .When(Http.Post("v2/templates/evaluate", """
+                { "templateIds": ["any"], "events": [{ "eventId": "{{eventId}}" }] }
+                """))
+            .ThenStatus(HttpStatusCode.BadRequest)
             .RunAsync();
 
     // A12: explain names the condition that decided the rule, and why.

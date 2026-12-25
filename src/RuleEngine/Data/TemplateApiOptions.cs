@@ -8,6 +8,6 @@ public sealed class TemplateApiOptions
 
     public int MaxEventsPerRequest { get; set; } = 100;
 
-    // The cap applied to one v2/templates/evaluate call: templateIds x events.
+    // The cap applied to one v2/templates/evaluate call: templates x events.
     public int MaxTemplateIdsPerRequest { get; set; } = 10;
 }
